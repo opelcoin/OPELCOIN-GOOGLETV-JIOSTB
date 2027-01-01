@@ -271,10 +271,21 @@ Confirm:
 
 
 --------------------------------------------------------------------------------
-STEP 7: FLASH ALL 5 IMAGES (SLOT _b)
+STEP 7: DISABLE dm-verity & FLASH ALL 5 IMAGES (SLOT _b)
 --------------------------------------------------------------------------------
-Flash in this exact order (smaller partitions first to confirm the USB link
-is rock-solid before flashing the large system images):
+CRITICAL — DO NOT SKIP (prevents getting stuck on the boot logo!):
+Because this ROM modifies `system_b`, `product_b`, `system_ext_b`, and
+`odm_ext_b`, Android Verified Boot (`dm-verity`) MUST be disabled on BOTH
+`vbmeta_b` and `vbmeta_system_b` first — otherwise the box will hang on the
+boot logo! (Use **YOUR OWN** stock backed-up `vbmeta_b.img` and
+`vbmeta_system_b.img` from Step 3!)
+
+  fastboot --disable-verity --disable-verification flash vbmeta_b "D:\STB Backup\slot_b\vbmeta_b.img"
+  fastboot --disable-verity --disable-verification flash vbmeta_system_b "D:\STB Backup\slot_b\vbmeta_system_b.img"
+
+Confirm BOTH return `OKAY`, then flash all 5 ROM images in this exact order
+(smaller partitions first to confirm the USB link is rock-solid before flashing
+the large system images):
 
   cd "D:\Google TV ROM [PUBLIC]\OPELCOIN-GOOGLETV-JIOSTB-V3.1.1-STABLE"
 
@@ -284,7 +295,8 @@ is rock-solid before flashing the large system images):
   fastboot flash product_b product_b.img
   fastboot flash system_ext_b system_ext_b.img
 
-Check that EVERY SINGLE partition reports `OKAY` with ZERO errors!
+Check that EVERY SINGLE command (both `vbmeta` commands + all 5 images)
+reports `OKAY` with ZERO errors!
 - If ANY command fails (e.g. USB error 31 or semaphore timeout 121):
   * DO NOT reboot yet!
   * Reseat or swap your USB-A to USB-A cable (direct PC port, no hub).
@@ -335,6 +347,12 @@ Run via ADB (USB or Wi-Fi `<STB_IP>:5555`):
 
   adb shell getprop ro.boot.slot_suffix
     -> Expected: _b
+
+  adb shell getprop ro.boot.verifiedbootstate
+    -> Expected: orange
+
+  adb shell getprop ro.boot.veritymode
+    -> Expected: (empty)
 
   adb shell getprop ubootenv.var.otg_device
     -> Expected: 1
@@ -387,7 +405,19 @@ TROUBLESHOOTING
    - Note: Factory resets clear `/data/adb/magisk.db`, so re-enable Shell once
      after resetting.
 
-5. Recovering if anything goes wrong:
+5. Stuck on boot logo after flashing:
+   - Most common cause: `dm-verity` is still enabled on `vbmeta_b` and/or
+     `vbmeta_system_b`.
+   - Boot into `fastbootd` (use the rear reset pinhole if ADB isn't reachable),
+     confirm `fastboot getvar current-slot`, and disable verity using **YOUR
+     OWN** stock backed-up `vbmeta` images for your active slot:
+       fastboot --disable-verity --disable-verification flash vbmeta_b "<BACKUP>\slot_b\vbmeta_b.img"
+       fastboot --disable-verity --disable-verification flash vbmeta_system_b "<BACKUP>\slot_b\vbmeta_system_b.img"
+       fastboot reboot
+   - Expected after boot: `ro.boot.verifiedbootstate=orange` and
+     `ro.boot.veritymode` empty.
+
+6. Recovering if anything goes wrong:
    - Boot into `fastbootd` and flash your stock `slot_b` backups from Step 3
      (`system_b.img`, `product_b.img`, `system_ext_b.img`, `odm_ext_b.img`,
      `logo.img`).
